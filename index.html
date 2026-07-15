@@ -1,0 +1,416 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Showit Pattern Lab</title>
+<style>
+  :root{
+    --panel:#191919; --panel2:#222; --border:#2c2c2c; --text:#e8e8e8;
+    --muted:#8a8a8a; --accent:#2e5bff; --accent2:#ff6b35;
+  }
+  *{box-sizing:border-box; margin:0; padding:0;}
+  html,body{height:100%; overflow:hidden; background:#111;
+    font-family:-apple-system,BlinkMacSystemFont,"Inter","Segoe UI",Helvetica,Arial,sans-serif;
+    color:var(--text); -webkit-font-smoothing:antialiased;}
+  #stage{position:absolute; inset:0; cursor:grab;}
+  #stage.dragging{cursor:grabbing;}
+
+  .panel{position:absolute; top:20px; left:20px; width:248px; background:var(--panel);
+    border:1px solid var(--border); border-radius:14px; padding:18px 16px 16px;
+    box-shadow:0 12px 40px rgba(0,0,0,.5); max-height:calc(100vh - 110px); overflow-y:auto;
+    scrollbar-width:thin; scrollbar-color:#333 transparent; user-select:none;}
+  .panel h1{font-size:15px; font-weight:600; letter-spacing:.2px; padding-bottom:10px;
+    border-bottom:1px solid var(--border); margin-bottom:12px;}
+  .panel h2{font-size:13px; font-weight:600; margin:16px 0 10px; padding-bottom:8px;
+    border-bottom:1px solid var(--border);}
+  .row{display:flex; align-items:center; gap:8px; margin-bottom:10px;}
+  .row label{font-size:10.5px; color:var(--muted); text-transform:uppercase;
+    letter-spacing:.5px; width:58px; flex-shrink:0;}
+  .row input[type=range]{flex:1; appearance:none; -webkit-appearance:none; height:2px;
+    background:#3a3a3a; border-radius:2px; outline:none;}
+  .row input[type=range]::-webkit-slider-thumb{-webkit-appearance:none; width:11px; height:11px;
+    border-radius:50%; background:var(--accent2); cursor:pointer;}
+  .row input[type=range]::-moz-range-thumb{width:11px; height:11px; border:none;
+    border-radius:50%; background:var(--accent2); cursor:pointer;}
+  .val{font-size:11px; background:#111; border:1px solid var(--border); border-radius:6px;
+    padding:3px 0; width:36px; text-align:center; color:var(--text); flex-shrink:0;}
+
+  .chips{display:flex; flex-wrap:wrap; gap:6px; margin-bottom:4px;}
+  .chip{font-size:11px; padding:5px 10px; border-radius:20px; border:1px solid var(--border);
+    background:transparent; color:var(--muted); cursor:pointer; transition:all .15s;}
+  .chip.on{background:#2a2a2a; color:var(--text); border-color:#4a4a4a;}
+
+  .palettes{display:grid; grid-template-columns:1fr 1fr; gap:7px; margin-bottom:10px;}
+  .pal{display:flex; gap:3px; padding:7px 8px; border:1.5px solid var(--border); border-radius:9px;
+    background:var(--panel2); cursor:pointer; transition:border-color .15s;}
+  .pal.on{border-color:var(--accent2);}
+  .pal span{width:13px; height:13px; border-radius:3.5px; flex-shrink:0;}
+  .hint{font-size:10px; color:#666; margin:2px 0 8px; line-height:1.45;}
+
+  select{width:100%; background:#111; color:var(--text); border:1px solid var(--border);
+    border-radius:7px; padding:6px 8px; font-size:12px; outline:none; margin-bottom:10px;}
+
+  .btnrow{display:flex; gap:7px; margin-bottom:8px;}
+  .btn{flex:1; font-size:12px; padding:8px 4px; border-radius:8px; border:1px solid var(--border);
+    background:transparent; color:var(--text); cursor:pointer; transition:all .15s; text-align:center;}
+  .btn:hover{background:#242424;}
+  .btn.on{background:#333; border-color:#555;}
+  .btn.rec{color:#ff5d5d;}
+  .btn.rec.on{background:#3a1414; border-color:#ff5d5d;}
+  .btn.icon{flex:0 0 44px; font-size:13px;}
+
+  .bottombar{position:absolute; bottom:22px; left:50%; transform:translateX(-50%);
+    display:flex; gap:8px; user-select:none;}
+  .preset{font-size:12px; padding:9px 20px; border-radius:9px; border:1px solid #333;
+    background:rgba(20,20,20,.85); backdrop-filter:blur(8px); color:var(--text);
+    cursor:pointer; transition:all .15s;}
+  .preset:hover{background:#2a2a2a;}
+  .preset.on{background:#3a3a3a; border-color:#666;}
+
+  .badge{position:absolute; top:22px; right:26px; text-align:right; font-size:10.5px;
+    letter-spacing:1.5px; color:#777; text-transform:uppercase; user-select:none; line-height:1.7;}
+  .badge b{color:#bbb; font-weight:600;}
+  input[type=color]{visibility:hidden; position:absolute;}
+</style>
+</head>
+<body>
+<canvas id="stage"></canvas>
+
+<div class="panel">
+  <h1>Showit Pattern Lab</h1>
+
+  <h2>Composition</h2>
+  <div class="row"><label>Shapes</label><input type="range" id="count" min="2" max="28" step="1" value="9"><div class="val" id="countV">9</div></div>
+  <div class="row"><label>Scale</label><input type="range" id="scale" min="0.2" max="2.2" step="0.05" value="1"><div class="val" id="scaleV">1.0</div></div>
+  <div class="row"><label>Spread</label><input type="range" id="spread" min="0.2" max="1.6" step="0.05" value="1"><div class="val" id="spreadV">1.0</div></div>
+  <div class="chips" id="mix">
+    <button class="chip on" data-t="logo">Logo</button>
+    <button class="chip on" data-t="blade">Blade</button>
+    <button class="chip on" data-t="circle">Circle</button>
+    <button class="chip" data-t="semi">Semi</button>
+  </div>
+  <div class="hint">Drag shapes to build. Scroll over a shape to resize. Double-click to recolor.</div>
+
+  <h2>Scene &amp; Colors</h2>
+  <div class="palettes" id="pals"></div>
+  <div class="hint">Click a swatch in the active palette to edit its color.</div>
+  <div class="row"><label>Blend</label>
+    <select id="blend" style="margin:0">
+      <option value="source-over">Normal</option>
+      <option value="multiply">Multiply</option>
+      <option value="screen">Screen</option>
+      <option value="difference" selected>Difference</option>
+      <option value="exclusion">Exclusion</option>
+      <option value="overlay">Overlay</option>
+    </select>
+  </div>
+  <div class="row"><label>Backdrop</label>
+    <button class="btn" id="bgBtn" style="flex:1"><span id="bgSw" style="display:inline-block;width:11px;height:11px;border-radius:3px;background:#0a0a0a;vertical-align:-1px;margin-right:7px;border:1px solid #444"></span>Edit</button>
+  </div>
+
+  <h2>Animate</h2>
+  <div class="btnrow" id="anims">
+    <button class="btn" data-a="spin">Spin</button>
+    <button class="btn" data-a="orbit">Orbit</button>
+  </div>
+  <div class="btnrow">
+    <button class="btn on" data-a="pulse" id="pulseBtn">Pulse</button>
+    <button class="btn" data-a="drift" id="driftBtn">Drift</button>
+  </div>
+  <div class="row"><label>Speed</label><input type="range" id="speed" min="0.05" max="2" step="0.05" value="0.4"><div class="val" id="speedV">0.4</div></div>
+  <div class="btnrow">
+    <button class="btn icon" id="play">&#10074;&#10074;</button>
+    <button class="btn icon" id="reset">&#8635;</button>
+    <button class="btn" id="shuffle">Shuffle</button>
+  </div>
+
+  <h2>Export</h2>
+  <div class="btnrow">
+    <button class="btn" id="png">PNG</button>
+    <button class="btn" id="svg">SVG</button>
+    <button class="btn rec" id="rec">&#9679; Rec</button>
+  </div>
+  <div class="hint" id="recHint">Rec captures the live animation as WebM video.</div>
+</div>
+
+<div class="bottombar" id="layouts">
+  <button class="preset on" data-l="cluster">Cluster</button>
+  <button class="preset" data-l="grid">Grid</button>
+  <button class="preset" data-l="orbit">Orbit</button>
+  <button class="preset" data-l="bloom">Bloom</button>
+  <button class="preset" data-l="scatter">Scatter</button>
+</div>
+
+<div class="badge"><b>Showit</b><br>Pattern Lab</div>
+<input type="color" id="picker">
+
+<script>
+"use strict";
+/* ============ Showit logo geometry (from showit-logo-icon.svg, 3024x3024) ============ */
+const LOGO_D = "M1512,0C676.95,0,0,676.95,0,1512s676.95,1512,1512,1512,1512-676.95,1512-1512S2347.05,0,1512,0ZM1990.47,1625.91c-3.03,125.94-47.51,253.86-125.31,360.34-77.91,106.67-183.5,183.46-289.65,210.76l-2.77.72h-1010.28l-.96-20.37c-5.54-114.45,41.1-246,127.94-361.04,82.69-109.41,190.46-188.55,288.34-211.67l2.56-.59h1010.69l-.55,21.85ZM2462.42,848.17c-3.05,125.89-47.54,253.86-125.29,360.31-77.95,106.65-183.51,183.49-289.68,210.75l-2.77.73h-1010.26l-1.01-20.38c-5.5-114.42,41.15-245.99,127.98-361.02,82.64-109.46,190.44-188.59,288.33-211.69l2.54-.6h1010.69l-.52,21.89Z";
+const BLADE_D = "M2462.42,848.17c-3.05,125.89-47.54,253.86-125.29,360.31-77.95,106.65-183.51,183.49-289.68,210.75l-2.77.73h-1010.26l-1.01-20.38c-5.5-114.42,41.15-245.99,127.98-361.02,82.64-109.46,190.44-188.59,288.33-211.69l2.54-.6h1010.69l-.52,21.89Z";
+const LOGO = new Path2D(LOGO_D), BLADE = new Path2D(BLADE_D);
+// blade bbox in logo space
+const BL = {cx:1747.9, cy:1123.1, w:1429.06};
+
+/* ============ State ============ */
+const PALETTES = [
+  {name:"Mono",    bg:"#0a0a0a", blend:"difference", colors:["#ffffff","#d9d9d9","#a6a6a6","#737373","#404040","#f2f2f2"]},
+  {name:"Showit Blue", bg:"#0c1030", blend:"screen", colors:["#2e5bff","#8fb0ff","#ffffff","#5be3d5","#ffd166","#4433ff"]},
+  {name:"Cream & Ink", bg:"#f2ecdf", blend:"multiply", colors:["#141414","#c96f4a","#2e5bff","#a8b5a0","#6b6b6b","#e0a458"]},
+  {name:"Sunset",  bg:"#160d02", blend:"screen", colors:["#ffb703","#fb8500","#ff5d8f","#8338ec","#3a86ff","#f4f1de"]},
+];
+const S = {
+  seed: 7, count: 9, scale: 1, spread: 1,
+  mix: new Set(["logo","blade","circle"]),
+  layout: "cluster", pal: 0, blend: "difference",
+  anims: new Set(["pulse"]), speed: 0.4, playing: true, time: 0,
+  shapes: [],
+};
+let bgOverride = null; // user-edited backdrop
+
+function mulberry32(a){return function(){a|=0;a=a+0x6D2B79F5|0;let t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296}}
+
+/* ============ Layouts ============ */
+function activeTypes(){ return S.mix.size ? [...S.mix] : ["circle"]; }
+function mkShape(r,i,x,y,size,rot){
+  const types = activeTypes();
+  const sh = { id:i, type: types[Math.floor(r()*types.length)], x, y,
+    size, rot: rot!==undefined?rot:(Math.floor(r()*8)*Math.PI/4),
+    colorIdx: Math.floor(r()*6), phase: r()*Math.PI*2,
+    dir: r()<0.5?-1:1 };
+  if(sh.type==="logo") sh.rot = 0; // brand mark always stays in correct orientation
+  return sh;
+}
+const LAYOUTS = {
+  cluster(r,n){ const a=[]; for(let i=0;i<n;i++){ const ang=r()*Math.PI*2, d=Math.pow(r(),0.7)*0.26*S.spread;
+    a.push(mkShape(r,i, 0.5+Math.cos(ang)*d, 0.5+Math.sin(ang)*d, 0.28+r()*0.34)); } return a; },
+  grid(r,n){ const a=[]; const cols=Math.ceil(Math.sqrt(n)), rows=Math.ceil(n/cols);
+    for(let i=0;i<n;i++){ const c=i%cols, w=Math.floor(i/cols);
+      a.push(mkShape(r,i, 0.5+((c-(cols-1)/2)/cols)*0.85*S.spread, 0.5+((w-(rows-1)/2)/rows)*0.85*S.spread,
+        0.5/Math.sqrt(cols)+r()*0.08, Math.floor(r()*4)*Math.PI/2)); } return a; },
+  orbit(r,n){ const a=[]; const rings=Math.max(1,Math.round(n/7));
+    for(let i=0;i<n;i++){ const ring=i%rings+1, per=Math.ceil(n/rings), idx=Math.floor(i/rings);
+      const ang=(idx/per)*Math.PI*2+ring*0.6;
+      const d=(0.1+0.16*ring)*S.spread;
+      a.push(mkShape(r,i, 0.5+Math.cos(ang)*d, 0.5+Math.sin(ang)*d, 0.16+0.1*ring*r()+0.08, ang+Math.PI/2)); } return a; },
+  bloom(r,n){ const a=[]; const GA=Math.PI*(3-Math.sqrt(5));
+    for(let i=0;i<n;i++){ const ang=i*GA, d=0.055*Math.sqrt(i+1)*S.spread*1.6;
+      a.push(mkShape(r,i, 0.5+Math.cos(ang)*d, 0.5+Math.sin(ang)*d, 0.1+(i/n)*0.4, ang)); } return a; },
+  scatter(r,n){ const a=[]; for(let i=0;i<n;i++)
+    a.push(mkShape(r,i, 0.5+(r()-0.5)*0.9*S.spread, 0.5+(r()-0.5)*0.9*S.spread, 0.12+r()*0.5)); return a; },
+};
+function regen(){ S.shapes = LAYOUTS[S.layout](mulberry32(S.seed), S.count); }
+
+/* ============ Canvas & render ============ */
+const cv = document.getElementById("stage"), ctx = cv.getContext("2d");
+let W=0,H=0,DPR=1;
+function resize(){ DPR=Math.min(devicePixelRatio||1,2); W=innerWidth; H=innerHeight;
+  cv.width=W*DPR; cv.height=H*DPR; cv.style.width=W+"px"; cv.style.height=H+"px"; }
+addEventListener("resize",resize); resize();
+
+function animState(s,t){
+  let x=s.x, y=s.y, rot=s.rot, scale=1;
+  if(S.anims.has("pulse")) scale *= 1+0.16*Math.sin(t*1.8+s.phase);
+  if(S.anims.has("spin") && s.type!=="logo") rot += t*(0.35+(s.id%5)*0.12)*s.dir;
+  let px=x*W, py=y*H;
+  if(S.anims.has("drift")){ const m=Math.min(W,H);
+    px += 0.05*m*Math.sin(t*0.6+s.phase); py += 0.05*m*Math.cos(t*0.5+s.phase*1.3); }
+  if(S.anims.has("orbit")){ const cx=W/2, cy=H/2, ang=t*0.25*s.dir;
+    const dx=px-cx, dy=py-cy, ca=Math.cos(ang), sa=Math.sin(ang);
+    px=cx+dx*ca-dy*sa; py=cy+dx*sa+dy*ca; if(s.type!=="logo") rot+=ang; }
+  return {px,py,rot,scale};
+}
+function applyShapeTransform(c,s,st,unit){
+  c.translate(st.px, st.py); c.rotate(st.rot);
+  const sz = s.size*unit*S.scale*st.scale;
+  if(s.type==="logo"){ c.scale(sz/3024,sz/3024); c.translate(-1512,-1512); }
+  else if(s.type==="blade"){ c.scale(sz/BL.w,sz/BL.w); c.translate(-BL.cx,-BL.cy); }
+  return sz;
+}
+function drawShape(c,s,t,unit,colors){
+  const st = animState(s,t);
+  c.save();
+  const sz = applyShapeTransform(c,s,st,unit);
+  c.fillStyle = colors[s.colorIdx % colors.length];
+  if(s.type==="circle"){ c.beginPath(); c.arc(0,0,sz/2,0,Math.PI*2); c.fill(); }
+  else if(s.type==="semi"){ c.beginPath(); c.arc(0,0,sz/2,Math.PI,Math.PI*2); c.closePath(); c.fill(); }
+  else if(s.type==="logo"){ c.fill(LOGO,"evenodd"); }
+  else { c.fill(BLADE); }
+  c.restore();
+}
+function bgColor(){ return bgOverride || PALETTES[S.pal].bg; }
+function render(c,t,w,h,dpr){
+  const unit=Math.min(w,h);
+  c.setTransform(dpr,0,0,dpr,0,0);
+  c.globalCompositeOperation="source-over";
+  c.fillStyle=bgColor(); c.fillRect(0,0,w,h);
+  c.globalCompositeOperation=S.blend;
+  const colors=PALETTES[S.pal].colors;
+  for(const s of S.shapes) drawShape(c,s,t,unit,colors);
+  c.globalCompositeOperation="source-over";
+}
+let last=performance.now();
+function frame(now){
+  const dt=Math.min((now-last)/1000,0.05); last=now;
+  if(S.playing) S.time += dt*S.speed;
+  // temporarily swap W/H used by animState via closure — render main
+  render(ctx,S.time,W,H,DPR);
+  requestAnimationFrame(frame);
+}
+regen(); requestAnimationFrame(frame);
+
+/* ============ Interactivity: drag / wheel / dblclick ============ */
+function pick(mx,my){
+  const unit=Math.min(W,H);
+  for(let i=S.shapes.length-1;i>=0;i--){
+    const s=S.shapes[i], st=animState(s,S.time);
+    ctx.setTransform(DPR,0,0,DPR,0,0);
+    ctx.save(); applyShapeTransform(ctx,s,st,unit);
+    let p, rule="nonzero";
+    const sz=s.size*unit*S.scale*st.scale;
+    if(s.type==="circle"){ p=new Path2D(); p.arc(0,0,sz/2,0,Math.PI*2); }
+    else if(s.type==="semi"){ p=new Path2D(); p.arc(0,0,sz/2,Math.PI,Math.PI*2); p.closePath(); }
+    else if(s.type==="logo"){ p=LOGO; rule="evenodd"; }
+    else p=BLADE;
+    const hit=ctx.isPointInPath(p,mx*DPR,my*DPR,rule);
+    ctx.restore();
+    if(hit) return s;
+  }
+  return null;
+}
+let drag=null;
+cv.addEventListener("pointerdown",e=>{
+  const s=pick(e.clientX,e.clientY);
+  if(s){ const st=animState(s,S.time);
+    drag={s, ox:st.px-e.clientX, oy:st.py-e.clientY, ax:st.px-s.x*W, ay:st.py-s.y*H};
+    cv.classList.add("dragging"); cv.setPointerCapture(e.pointerId); }
+});
+cv.addEventListener("pointermove",e=>{
+  if(!drag) return;
+  drag.s.x=(e.clientX+drag.ox-drag.ax)/W;
+  drag.s.y=(e.clientY+drag.oy-drag.ay)/H;
+});
+cv.addEventListener("pointerup",()=>{ drag=null; cv.classList.remove("dragging"); });
+cv.addEventListener("wheel",e=>{
+  const s=pick(e.clientX,e.clientY);
+  if(s){ e.preventDefault(); s.size=Math.min(2.5,Math.max(0.04, s.size*(1-e.deltaY*0.0012))); }
+},{passive:false});
+cv.addEventListener("dblclick",e=>{
+  const s=pick(e.clientX,e.clientY);
+  if(s) s.colorIdx=(s.colorIdx+1)%PALETTES[S.pal].colors.length;
+});
+
+/* ============ Controls ============ */
+const $=id=>document.getElementById(id);
+function bindSlider(id,key,fmt,after){ const el=$(id),v=$(id+"V");
+  el.addEventListener("input",()=>{ S[key]=parseFloat(el.value); v.textContent=fmt(S[key]); if(after)after(); }); }
+bindSlider("count","count",x=>x,regen);
+bindSlider("scale","scale",x=>x.toFixed(1));
+bindSlider("spread","spread",x=>x.toFixed(1),regen);
+bindSlider("speed","speed",x=>x.toFixed(1));
+
+document.querySelectorAll("#mix .chip").forEach(ch=>ch.addEventListener("click",()=>{
+  const t=ch.dataset.t;
+  if(S.mix.has(t)&&S.mix.size===1) return;
+  S.mix.has(t)?S.mix.delete(t):S.mix.add(t);
+  ch.classList.toggle("on"); regen();
+}));
+
+/* palettes */
+const palsEl=$("pals"), picker=$("picker");
+let editing=null; // {pi, ci} or {bg:true}
+function renderPals(){
+  palsEl.innerHTML="";
+  PALETTES.forEach((p,pi)=>{
+    const d=document.createElement("div"); d.className="pal"+(pi===S.pal?" on":""); d.title=p.name;
+    p.colors.forEach((c,ci)=>{ const sw=document.createElement("span"); sw.style.background=c;
+      sw.addEventListener("click",e=>{
+        if(pi===S.pal){ e.stopPropagation(); editing={pi,ci}; picker.value=c; picker.click(); }
+      }); d.appendChild(sw); });
+    d.addEventListener("click",()=>{ if(S.pal!==pi){ S.pal=pi; S.blend=p.blend; bgOverride=null;
+      $("blend").value=p.blend; $("bgSw").style.background=p.bg; renderPals(); } });
+    palsEl.appendChild(d);
+  });
+}
+renderPals();
+picker.addEventListener("input",()=>{
+  if(!editing) return;
+  if(editing.bg){ bgOverride=picker.value; $("bgSw").style.background=picker.value; }
+  else { PALETTES[editing.pi].colors[editing.ci]=picker.value; renderPals(); }
+});
+$("bgBtn").addEventListener("click",()=>{ editing={bg:true}; picker.value=bgColor(); picker.click(); });
+$("blend").addEventListener("change",e=>S.blend=e.target.value);
+
+/* animate */
+document.querySelectorAll("[data-a]").forEach(b=>b.addEventListener("click",()=>{
+  const a=b.dataset.a;
+  S.anims.has(a)?S.anims.delete(a):S.anims.add(a);
+  b.classList.toggle("on");
+}));
+$("play").addEventListener("click",()=>{ S.playing=!S.playing;
+  $("play").innerHTML=S.playing?"&#10074;&#10074;":"&#9654;"; });
+$("reset").addEventListener("click",()=>{ S.time=0; regen(); });
+$("shuffle").addEventListener("click",()=>{ S.seed=Math.floor(Math.random()*1e9); regen(); });
+
+/* layouts */
+document.querySelectorAll("#layouts .preset").forEach(b=>b.addEventListener("click",()=>{
+  document.querySelectorAll("#layouts .preset").forEach(x=>x.classList.remove("on"));
+  b.classList.add("on"); S.layout=b.dataset.l; regen();
+}));
+
+/* ============ Export ============ */
+function download(name,url){ const a=document.createElement("a"); a.href=url; a.download=name; a.click(); }
+$("png").addEventListener("click",()=>{
+  const off=document.createElement("canvas");
+  off.width=W*2; off.height=H*2;
+  const oc=off.getContext("2d");
+  render(oc,S.time,W,H,2);
+  download("showit-pattern.png",off.toDataURL("image/png"));
+});
+$("svg").addEventListener("click",()=>{
+  const unit=Math.min(W,H), colors=PALETTES[S.pal].colors;
+  const blendCss={ "source-over":"normal","multiply":"multiply","screen":"screen",
+    "difference":"difference","exclusion":"exclusion","overlay":"overlay"}[S.blend];
+  let out=`<svg xmlns="http://www.w3.org/2000/svg" width="${W}" height="${H}" viewBox="0 0 ${W} ${H}">\n`;
+  out+=`<rect width="${W}" height="${H}" fill="${bgColor()}"/>\n<g style="isolation:isolate">\n`;
+  for(const s of S.shapes){
+    const st=animState(s,S.time), sz=s.size*unit*S.scale*st.scale;
+    const fill=colors[s.colorIdx%colors.length], deg=st.rot*180/Math.PI;
+    const bm=` style="mix-blend-mode:${blendCss}"`;
+    if(s.type==="circle")
+      out+=`<circle cx="0" cy="0" r="${(sz/2).toFixed(1)}" fill="${fill}" transform="translate(${st.px.toFixed(1)},${st.py.toFixed(1)}) rotate(${deg.toFixed(1)})"${bm}/>\n`;
+    else if(s.type==="semi")
+      out+=`<path d="M${(-sz/2).toFixed(1)},0 A${(sz/2).toFixed(1)},${(sz/2).toFixed(1)} 0 0 1 ${(sz/2).toFixed(1)},0 Z" fill="${fill}" transform="translate(${st.px.toFixed(1)},${st.py.toFixed(1)}) rotate(${deg.toFixed(1)})"${bm}/>\n`;
+    else if(s.type==="logo")
+      out+=`<path d="${LOGO_D}" fill="${fill}" fill-rule="evenodd" transform="translate(${st.px.toFixed(1)},${st.py.toFixed(1)}) rotate(${deg.toFixed(1)}) scale(${(sz/3024).toFixed(5)}) translate(-1512,-1512)"${bm}/>\n`;
+    else
+      out+=`<path d="${BLADE_D}" fill="${fill}" transform="translate(${st.px.toFixed(1)},${st.py.toFixed(1)}) rotate(${deg.toFixed(1)}) scale(${(sz/BL.w).toFixed(5)}) translate(${-BL.cx},${-BL.cy})"${bm}/>\n`;
+  }
+  out+="</g>\n</svg>";
+  download("showit-pattern.svg","data:image/svg+xml;charset=utf-8,"+encodeURIComponent(out));
+});
+/* recording */
+let recorder=null, chunks=[];
+$("rec").addEventListener("click",()=>{
+  if(recorder){ recorder.stop(); return; }
+  chunks=[];
+  const stream=cv.captureStream(60);
+  const mime=MediaRecorder.isTypeSupported("video/webm;codecs=vp9")?"video/webm;codecs=vp9":"video/webm";
+  recorder=new MediaRecorder(stream,{mimeType:mime,videoBitsPerSecond:12e6});
+  recorder.ondataavailable=e=>{ if(e.data.size) chunks.push(e.data); };
+  recorder.onstop=()=>{
+    const url=URL.createObjectURL(new Blob(chunks,{type:"video/webm"}));
+    download("showit-pattern.webm",url);
+    setTimeout(()=>URL.revokeObjectURL(url),5000);
+    recorder=null; $("rec").classList.remove("on"); $("rec").innerHTML="&#9679; Rec";
+    $("recHint").textContent="Rec captures the live animation as WebM video.";
+  };
+  recorder.start();
+  $("rec").classList.add("on"); $("rec").innerHTML="&#9632; Stop";
+  $("recHint").textContent="Recording… click Stop to download.";
+});
+</script>
+</body>
+</html>
